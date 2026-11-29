@@ -51,7 +51,6 @@ typedef struct {
     bool is_countdown;
     bool is_transmitting;
     bool is_debug_playing;
-    uint8_t led_color;  // 0 = no LED, 1 = red, 2 = green
     fesk_demo_mode_t mode;
     uint8_t file_index; // Which file FILE mode transmits, in directory order
     char *file_buffer;  // Payload built for LS or FILE mode while transmitting
@@ -317,8 +316,6 @@ void fesk_demo_face_setup(uint8_t watch_face_index, void **context_ptr) {
     }
     memset(state, 0, sizeof(*state));
 
-    state->led_color = 0;  // Start with no LED
-
     fesk_session_config_t config = fesk_session_config_defaults();
     state->config = config;
     state->config.static_message = test_message;
@@ -339,17 +336,6 @@ void fesk_demo_face_activate(void *context) {
     if (!state) return;
     state->is_debug_playing = false;
     _fesk_demo_display_ready(state);
-
-    // Set LED based on current state
-    if (state->led_color == 0) {
-        watch_set_led_off();
-    } else if (state->led_color == 1) {
-        watch_set_led_red();
-    } else {
-        watch_set_led_green();
-    }
-
-    // Session is ready, no preparation needed
 }
 
 bool fesk_demo_face_loop(movement_event_t event, void *context) {
@@ -376,15 +362,10 @@ bool fesk_demo_face_loop(movement_event_t event, void *context) {
             break;
 
         case EVENT_LIGHT_BUTTON_UP:
-            if (!state->is_debug_playing && fesk_session_is_idle(&state->session)) {
-                if (state->mode == FESK_DEMO_MODE_FILE) {
-                    _fesk_demo_next_file(state);
-                    _fesk_demo_display_ready(state);
-                } else {
-                    // Cycle between no LED, red, and green
-                    state->led_color = (state->led_color + 1) % 3;
-                    state->session.config.static_message = test_message;
-                }
+            if (!state->is_debug_playing && fesk_session_is_idle(&state->session)
+                    && state->mode == FESK_DEMO_MODE_FILE) {
+                _fesk_demo_next_file(state);
+                _fesk_demo_display_ready(state);
             }
             handled = true;
             break;
@@ -460,7 +441,4 @@ void fesk_demo_face_resign(void *context) {
 
     fesk_session_cancel(&state->session);
     _fesk_demo_free_file_buffer(state);
-
-    // Turn off LED when leaving face
-    watch_set_led_off();
 }
